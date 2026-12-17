@@ -1,0 +1,21 @@
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Local credentials
+.env
+.env.*
+!.env.example
+
+# Generated user interaction data
+/learning-support-engine/data/chat_history.csv
+/learning-support-engine/data/interaction_history.csv
+/learning-support-engine/data/prediction_history.csv
+
+# Generated model artifacts
+/learning-support-engine/bert_output/
