@@ -1,9 +1,10 @@
 import streamlit as st
 import pandas as pd
+import logging
 import os
 import json
+from pathlib import Path
 from services.bilstm_model import BiLSTMClassifier
-from services.bert_model import BERTClassifier
 from services.mixed_emotion import MixedEmotionDetector
 from services.prediction_schema import PredictionSchema
 from services.gemini_service import get_gemini_response
@@ -28,11 +29,20 @@ st.set_page_config(
 @st.cache_resource
 def load_models():
     bilstm = BiLSTMClassifier()
+    bert_weights = (
+        Path(__file__).resolve().parent
+        / "models"
+        / "bert"
+        / "base"
+        / "model.safetensors"
+    )
+    bert = None
 
-    try:
+    if bert_weights.is_file():
+        from services.bert_model import BERTClassifier
         bert = BERTClassifier()
-    except:
-        bert = None
+    else:
+        logging.warning("BERT checkpoint is unavailable; using BiLSTM only.")
 
     return bilstm, bert
 
@@ -538,5 +548,4 @@ if not history_df.empty:
             history_df,
             width="stretch"
         )
-
 
