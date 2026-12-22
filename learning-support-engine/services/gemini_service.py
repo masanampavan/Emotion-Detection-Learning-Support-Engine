@@ -1,14 +1,31 @@
 import os
+import logging
 
 import google.generativeai as genai
-
+import streamlit as st
 from dotenv import load_dotenv
 
 from services.response_templates import EMOTION_RESPONSES
 
 load_dotenv()
 
-genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
+logger = logging.getLogger(__name__)
+
+
+def _get_api_key():
+    api_key = os.getenv("GEMINI_API_KEY")
+    if api_key:
+        return api_key
+
+    try:
+        return st.secrets.get("GEMINI_API_KEY")
+    except (FileNotFoundError, KeyError):
+        return None
+
+
+GEMINI_API_KEY = _get_api_key()
+if GEMINI_API_KEY:
+    genai.configure(api_key=GEMINI_API_KEY)
 
 model = genai.GenerativeModel("gemini-2.5-flash")
 
@@ -41,6 +58,22 @@ Keep the response friendly and concise.
 
 def get_gemini_response(field, problem, emotion, confidence):
 
+    template = EMOTION_RESPONSES.get(
+        emotion.lower(),
+        {
+            "emoji": "🙂",
+            "response": "Keep learning.",
+            "action": "Practice regularly."
+        }
+    )
+
+    if not GEMINI_API_KEY:
+        logger.warning("GEMINI_API_KEY is not configured; using a local response.")
+        return (
+            f"{template['emoji']} {template['response']}\n\n"
+            f"Suggestion: {template['action']}"
+        )
+
     try:
 
         prompt = build_prompt(
@@ -50,22 +83,23 @@ def get_gemini_response(field, problem, emotion, confidence):
             confidence
         )
 
-        response = model.generate_content(prompt)
-
-        return response.text.strip()
-
-    except Exception:
-
-        template = EMOTION_RESPONSES.get(
-            emotion.lower(),
-            {
-                "emoji": "🙂",
-                "response": "Keep learning.",
-                "action": "Practice regularly."
-            }
+        response = model.generate_content(
+            prompt,
+            request_options={"timeout": 8}
         )
 
-        return (
-            f"{template['emoji']} {template['response']}\n\n"
-            f"Suggestion: {template['action']}"
+        if response.text:
+            return response.text.strip()
+
+        logger.warning("Gemini returned an empty response; using a local response.")
+
+    except Exception as error:
+        logger.warning(
+            "Gemini request failed (%s); using a local response.",
+            type(error).__name__
         )
+
+    return (
+        f"{template['emoji']} {template['response']}\n\n"
+        f"Suggestion: {template['action']}"
+    )
